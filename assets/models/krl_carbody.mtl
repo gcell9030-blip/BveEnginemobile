@@ -1,0 +1,16 @@
+newmtl body
+Kd 0.843 0.863 0.878
+map_Kd ../textures/body.png
+
+newmtl roof
+Kd 0.569 0.580 0.596
+map_Kd ../textures/roof.png
+
+newmtl stripe
+Kd 0.769 0.141 0.173
+map_Kd ../textures/stripe.png
+
+newmtl window
+Kd 0.149 0.204 0.267
+map_Kd ../textures/window.png
+

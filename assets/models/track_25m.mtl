@@ -1,0 +1,12 @@
+newmtl ballast
+Kd 0.463 0.439 0.408
+map_Kd ../textures/ballast.png
+
+newmtl rail
+Kd 0.384 0.361 0.345
+map_Kd ../textures/rail.png
+
+newmtl sleeper
+Kd 0.596 0.588 0.565
+map_Kd ../textures/sleeper.png
+

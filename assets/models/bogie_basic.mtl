@@ -1,0 +1,4 @@
+newmtl bogie
+Kd 0.204 0.212 0.227
+map_Kd ../textures/bogie.png
+

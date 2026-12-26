@@ -1,0 +1,8 @@
+# Godot cache & local exports
+godot_project/.godot/
+godot_project/.mono/
+*.tmp
+build/
+*.apk
+*.aab
+*.keystore

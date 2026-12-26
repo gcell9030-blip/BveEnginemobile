@@ -1,0 +1,4 @@
+newmtl pole
+Kd 0.510 0.533 0.557
+map_Kd ../textures/pole.png
+

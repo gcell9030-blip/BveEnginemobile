@@ -127,7 +127,7 @@ func _build_ui() -> void:
 	title_box.add_child(title)
 
 	var subtitle: Label = Label.new()
-	subtitle.text = "v0.3.0 - OpenBVE Playable Route/Train Engine (1067 mm)"
+	subtitle.text = "v0.3.1 - CP932, Lazy Chunks, Multi-Rail & Consist Engine"
 	subtitle.add_theme_font_size_override("font_size", 13)
 	subtitle.add_theme_color_override("font_color", Color(0.65, 0.72, 0.80))
 	title_box.add_child(subtitle)
@@ -208,7 +208,7 @@ func _build_home_tab() -> Control:
 	box.add_child(summary_label)
 
 	var note: Label = Label.new()
-	note.text = "v0.3.0 loads real OpenBVE .csv routes (.b3d/.csv/.animated objects, curves, gradients, stations), train.dat physics (power/brake curves, BC/MR/BP air pressure), and panel2.cfg cab overlay. If no addon is selected, START launches the built-in 3D Demo Track & KRL. Keys: W/S or Up/Down (notch), N (neutral), Space (EB), F1-F4/C (camera), R (reset), ESC (menu)."
+	note.text = "v0.3.1 adds CP932 decoding, GPU color-key shaders, fixed CSV route parsing ($Sub/$Include), multi-rail rendering, lazy chunk streaming, extensions.cfg multi-car consists, and panel.animated 3D cab loading. If no addon is selected, START launches the built-in 3D Demo Track & KRL. Keys: W/S or Up/Down (notch), N (neutral), Space (EB), F1-F4/C (camera), R (reset), ESC (menu)."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 13)
 	note.add_theme_color_override("font_color", Color(0.68, 0.75, 0.82))

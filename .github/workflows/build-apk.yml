@@ -143,6 +143,9 @@ jobs:
           ls -lh "$GITHUB_WORKSPACE/build/"
           test -f "$GITHUB_WORKSPACE/build/$EXPORT_NAME"
 
+      - name: Ensure MANAGE_EXTERNAL_STORAGE in APK manifest
+        run: bash .github/scripts/patch_apk_manifest.sh
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

@@ -44,6 +44,8 @@ var lbl_notch: Label
 var lbl_dist: Label
 var btn_cam_ref: Button
 var lbl_info: Label
+var left_ctrl_ref: HBoxContainer
+var right_ctrl_ref: HBoxContainer
 
 var notch := 0
 var speed_ms := 0.0
@@ -53,9 +55,13 @@ var orbit_yaw := -0.45
 var orbit_pitch := 0.22
 var is_dragging := false
 
+var opt_view_distance: float = 450.0
+var opt_cabin_fov: float = 65.0
+var opt_show_touch: bool = true
+
 
 func _ready() -> void:
-	Engine.max_fps = 60
+	_read_app_settings()
 	_setup_environment()
 	_build_world()
 	_build_train()
@@ -63,6 +69,17 @@ func _ready() -> void:
 	_build_hud()
 	_update_camera(1.0)
 	_update_hud()
+
+
+func _read_app_settings() -> void:
+	var s: Node = get_node_or_null("/root/AppSettings")
+	if s == null:
+		Engine.max_fps = 60
+		return
+	s.call("apply_settings")
+	opt_view_distance = float(s.get("view_distance"))
+	opt_cabin_fov = float(s.get("cabin_fov"))
+	opt_show_touch = bool(s.get("show_touch_controls"))
 
 
 func _setup_environment() -> void:
@@ -89,7 +106,6 @@ func _setup_environment() -> void:
 	world_env.environment = env
 	add_child(world_env)
 
-	# Matikan bayangan dinamis demi FPS stabil di GPU Mali-G57 MC2
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42.0, 35.0, 0.0)
 	sun.light_color = Color(1.0, 0.96, 0.88)
@@ -133,7 +149,6 @@ func _build_world() -> void:
 	last_pole.position = Vector3(0.0, 0.0, TRACK_SEGMENTS * SEGMENT_LENGTH)
 	world_root.add_child(last_pole)
 
-	# Kawat kontak LAA di ketinggian Y=4.92 m
 	var wire := MeshInstance3D.new()
 	var wire_box := BoxMesh.new()
 	wire_box.size = Vector3(0.04, 0.04, TRACK_SEGMENTS * SEGMENT_LENGTH)
@@ -144,7 +159,6 @@ func _build_world() -> void:
 	wire.position = Vector3(0.0, 4.92, TRACK_SEGMENTS * SEGMENT_LENGTH * 0.5)
 	world_root.add_child(wire)
 
-	# Penanda ujung rel (buffer merah)
 	var buf := MeshInstance3D.new()
 	var buf_box := BoxMesh.new()
 	buf_box.size = Vector3(2.4, 0.9, 0.4)
@@ -187,7 +201,7 @@ func _setup_camera() -> void:
 	cam = Camera3D.new()
 	cam.fov = 62.0
 	cam.near = 0.2
-	cam.far = 450.0
+	cam.far = clampf(opt_view_distance, 200.0, 2000.0)
 	add_child(cam)
 	cam.make_current()
 
@@ -216,7 +230,7 @@ func _build_hud() -> void:
 	info_panel.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "NUSANTARA RAIL SIM v0.1 (1067 mm)"
+	title.text = "NUSANTARA RAIL SIM v0.2.1 (1067 mm)"
 	title.add_theme_font_size_override("font_size", 14)
 	title.add_theme_color_override("font_color", Color(0.75, 0.85, 0.98))
 	vbox.add_child(title)
@@ -236,7 +250,7 @@ func _build_hud() -> void:
 	vbox.add_child(lbl_dist)
 
 	lbl_info = Label.new()
-	lbl_info.text = "Geser layar: putar kamera | Key: W/S, N, C, R"
+	lbl_info.text = "Drag: rotate cam | Key: W/S, N, C, R, ESC"
 	lbl_info.add_theme_font_size_override("font_size", 12)
 	lbl_info.add_theme_color_override("font_color", Color(0.68, 0.74, 0.80))
 	vbox.add_child(lbl_info)
@@ -244,12 +258,17 @@ func _build_hud() -> void:
 	var top_right := HBoxContainer.new()
 	top_right.anchor_left = 1.0
 	top_right.anchor_right = 1.0
-	top_right.offset_left = -250
+	top_right.offset_left = -352
 	top_right.offset_right = -18
 	top_right.offset_top = 16
 	top_right.offset_bottom = 70
 	top_right.add_theme_constant_override("separation", 10)
 	layer.add_child(top_right)
+
+	var btn_menu := _make_button("MENU", Color(0.24, 0.28, 0.36))
+	btn_menu.custom_minimum_size = Vector2(92, 52)
+	btn_menu.pressed.connect(_back_to_menu)
+	top_right.add_child(btn_menu)
 
 	btn_cam_ref = _make_button("CAM: CHASE", Color(0.18, 0.36, 0.58))
 	btn_cam_ref.custom_minimum_size = Vector2(138, 52)
@@ -261,47 +280,49 @@ func _build_hud() -> void:
 	btn_reset.pressed.connect(_reset_train)
 	top_right.add_child(btn_reset)
 
-	var left_ctrl := HBoxContainer.new()
-	left_ctrl.anchor_top = 1.0
-	left_ctrl.anchor_bottom = 1.0
-	left_ctrl.offset_left = 18
-	left_ctrl.offset_right = 270
-	left_ctrl.offset_top = -88
-	left_ctrl.offset_bottom = -18
-	left_ctrl.add_theme_constant_override("separation", 12)
-	layer.add_child(left_ctrl)
+	left_ctrl_ref = HBoxContainer.new()
+	left_ctrl_ref.anchor_top = 1.0
+	left_ctrl_ref.anchor_bottom = 1.0
+	left_ctrl_ref.offset_left = 18
+	left_ctrl_ref.offset_right = 270
+	left_ctrl_ref.offset_top = -88
+	left_ctrl_ref.offset_bottom = -18
+	left_ctrl_ref.add_theme_constant_override("separation", 12)
+	left_ctrl_ref.visible = opt_show_touch
+	layer.add_child(left_ctrl_ref)
 
 	var btn_p_up := _make_button("GAS +", Color(0.12, 0.52, 0.28))
 	btn_p_up.custom_minimum_size = Vector2(118, 68)
 	btn_p_up.pressed.connect(_gas_up)
-	left_ctrl.add_child(btn_p_up)
+	left_ctrl_ref.add_child(btn_p_up)
 
 	var btn_n := _make_button("NETRAL", Color(0.32, 0.36, 0.42))
 	btn_n.custom_minimum_size = Vector2(112, 68)
 	btn_n.pressed.connect(_set_neutral)
-	left_ctrl.add_child(btn_n)
+	left_ctrl_ref.add_child(btn_n)
 
-	var right_ctrl := HBoxContainer.new()
-	right_ctrl.anchor_left = 1.0
-	right_ctrl.anchor_right = 1.0
-	right_ctrl.anchor_top = 1.0
-	right_ctrl.anchor_bottom = 1.0
-	right_ctrl.offset_left = -270
-	right_ctrl.offset_right = -18
-	right_ctrl.offset_top = -88
-	right_ctrl.offset_bottom = -18
-	right_ctrl.add_theme_constant_override("separation", 12)
-	layer.add_child(right_ctrl)
+	right_ctrl_ref = HBoxContainer.new()
+	right_ctrl_ref.anchor_left = 1.0
+	right_ctrl_ref.anchor_right = 1.0
+	right_ctrl_ref.anchor_top = 1.0
+	right_ctrl_ref.anchor_bottom = 1.0
+	right_ctrl_ref.offset_left = -270
+	right_ctrl_ref.offset_right = -18
+	right_ctrl_ref.offset_top = -88
+	right_ctrl_ref.offset_bottom = -18
+	right_ctrl_ref.add_theme_constant_override("separation", 12)
+	right_ctrl_ref.visible = opt_show_touch
+	layer.add_child(right_ctrl_ref)
 
 	var btn_b_up := _make_button("REM -", Color(0.70, 0.38, 0.12))
 	btn_b_up.custom_minimum_size = Vector2(118, 68)
 	btn_b_up.pressed.connect(_brake_step)
-	right_ctrl.add_child(btn_b_up)
+	right_ctrl_ref.add_child(btn_b_up)
 
 	var btn_eb := _make_button("EB", Color(0.72, 0.14, 0.16))
 	btn_eb.custom_minimum_size = Vector2(112, 68)
 	btn_eb.pressed.connect(_set_eb)
-	right_ctrl.add_child(btn_eb)
+	right_ctrl_ref.add_child(btn_eb)
 
 
 func _make_button(text: String, bg: Color) -> Button:
@@ -316,11 +337,15 @@ func _make_button(text: String, bg: Color) -> Button:
 	s.corner_radius_bottom_left = 12
 	s.corner_radius_bottom_right = 12
 	btn.add_theme_stylebox_override("normal", s)
-	var s_press: StyleBoxFlat = s.duplicate()
+	var s_press: StyleBoxFlat = s.duplicate() as StyleBoxFlat
 	s_press.bg_color = bg.lightened(0.18)
 	btn.add_theme_stylebox_override("pressed", s_press)
 	btn.add_theme_stylebox_override("hover", s)
 	return btn
+
+
+func _back_to_menu() -> void:
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _gas_up() -> void:
@@ -420,6 +445,7 @@ func _update_camera(delta: float) -> void:
 
 	match cam_mode:
 		0:
+			cam.fov = 62.0
 			var dist := 18.5
 			var horiz := cos(orbit_pitch) * dist
 			desired_pos = Vector3(
@@ -429,12 +455,15 @@ func _update_camera(delta: float) -> void:
 			)
 			target = Vector3(0.0, 2.2, train_z + 2.5)
 		1:
+			cam.fov = clampf(opt_cabin_fov, 45.0, 90.0)
 			desired_pos = Vector3(0.0, 2.72, train_z + 9.85)
 			target = Vector3(0.0, 2.35, train_z + 32.0)
 		2:
+			cam.fov = 62.0
 			desired_pos = Vector3(4.2, 1.05, train_z + 4.8)
 			target = Vector3(0.0, 0.65, train_z + 6.9)
 		3:
+			cam.fov = 62.0
 			desired_pos = Vector3(5.8, 3.3, train_z + 17.5)
 			target = Vector3(0.0, 2.2, train_z + 2.0)
 

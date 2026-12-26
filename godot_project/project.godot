@@ -1,12 +1,12 @@
 ; Engine configuration file.
-; Nusantara Rail Sim v0.2.1 (Godot 4.8-stable, GL Compatibility)
+; Nusantara Rail Sim v0.3.0 (Godot 4.8-stable, GL Compatibility)
 
 config_version=5
 
 [application]
 
 config/name="Nusantara Rail Sim"
-config/description="Prototype simulator kereta 1.067 mm siap ekstensi addon OpenBVE & BVE5"
+config/description="OpenBVE-compatible mobile rail simulator (1067 mm)"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.png"

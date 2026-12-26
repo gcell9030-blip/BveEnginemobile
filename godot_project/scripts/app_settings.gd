@@ -1,9 +1,11 @@
 extends Node
 
 const SETTINGS_PATH: String = "user://settings.cfg"
+const DEFAULT_ROUTE_DIR: String = "/storage/25D1-0E00/OpenBve/Railway/Route"
+const DEFAULT_TRAIN_DIR: String = "/storage/25D1-0E00/OpenBve/train"
 
-var route_dir: String = "/storage/25D1-0E00/OpenBve/Railway/Route"
-var train_dir: String = "/storage/25D1-0E00/OpenBve/train"
+var route_dir: String = DEFAULT_ROUTE_DIR
+var train_dir: String = DEFAULT_TRAIN_DIR
 var selected_route: String = ""
 var selected_train: String = ""
 
@@ -39,6 +41,28 @@ func _go_back_if_driving() -> void:
 	var current: Node = tree.current_scene
 	if current != null and current.scene_file_path == "res://scenes/main.tscn":
 		tree.change_scene_to_file("res://scenes/main_menu.tscn")
+
+
+func get_internal_openbve_root() -> String:
+	if OS.get_name() == "Android":
+		var ext_dir: String = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+		if ext_dir != "" and DirAccess.dir_exists_absolute(ext_dir):
+			return ext_dir.path_join("OpenBve")
+	return OS.get_user_data_dir().path_join("OpenBve")
+
+
+func get_app_data_openbve_root() -> String:
+	return "/storage/emulated/0/Android/data/com.goldencell.nusantararailsim/files/OpenBve"
+
+
+func ensure_folder_pair(base_root: String) -> Dictionary:
+	var r_dir: String = base_root.path_join("Railway/Route")
+	var o_dir: String = base_root.path_join("Railway/Object")
+	var t_dir: String = base_root.path_join("train")
+	DirAccess.make_dir_recursive_absolute(r_dir)
+	DirAccess.make_dir_recursive_absolute(o_dir)
+	DirAccess.make_dir_recursive_absolute(t_dir)
+	return {"route_dir": r_dir, "train_dir": t_dir, "object_dir": o_dir}
 
 
 func load_settings() -> void:

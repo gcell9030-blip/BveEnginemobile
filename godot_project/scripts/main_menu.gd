@@ -1,5 +1,9 @@
 extends Control
 
+const BveIO = preload("res://scripts/bve_io.gd")
+const BveTrain = preload("res://scripts/bve_train_parser.gd")
+const BveRoute = preload("res://scripts/bve_route_parser.gd")
+
 const MAX_ROUTES: int = 300
 const MAX_SCAN_DEPTH: int = 3
 
@@ -21,6 +25,7 @@ var train_list: ItemList
 var route_info_label: Label
 var train_info_label: Label
 var summary_label: Label
+var diag_label: Label
 
 var route_paths: PackedStringArray = PackedStringArray()
 var train_paths: PackedStringArray = PackedStringArray()
@@ -107,7 +112,6 @@ func _build_ui() -> void:
 	root.add_theme_constant_override("separation", 10)
 	add_child(root)
 
-	# Header bar
 	var header: HBoxContainer = HBoxContainer.new()
 	header.add_theme_constant_override("separation", 14)
 	root.add_child(header)
@@ -123,7 +127,7 @@ func _build_ui() -> void:
 	title_box.add_child(title)
 
 	var subtitle: Label = Label.new()
-	subtitle.text = "v0.2.1 - OpenBVE-Compatible Mobile Engine (1067 mm)"
+	subtitle.text = "v0.3.0 - OpenBVE Playable Route/Train Engine (1067 mm)"
 	subtitle.add_theme_font_size_override("font_size", 13)
 	subtitle.add_theme_color_override("font_color", Color(0.65, 0.72, 0.80))
 	title_box.add_child(subtitle)
@@ -148,7 +152,6 @@ func _build_ui() -> void:
 	quit_btn.pressed.connect(_on_quit_pressed)
 	nav.add_child(quit_btn)
 
-	# Main panel with TabContainer (auto-fills cleanly)
 	var body: PanelContainer = PanelContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var body_style: StyleBoxFlat = StyleBoxFlat.new()
@@ -194,7 +197,7 @@ func _build_home_tab() -> Control:
 	box.add_theme_constant_override("separation", 14)
 
 	var welcome: Label = Label.new()
-	welcome.text = "Get Started"
+	welcome.text = "Ready to Drive"
 	welcome.add_theme_font_size_override("font_size", 22)
 	box.add_child(welcome)
 
@@ -205,10 +208,10 @@ func _build_home_tab() -> Control:
 	box.add_child(summary_label)
 
 	var note: Label = Label.new()
-	note.text = "Route & Train selection is active and saved. START launches the 3D Demo track while full OpenBVE .csv/.rw & panel2.cfg rendering is scheduled for v0.3. Use MENU button, Android Back, or ESC while driving to return here."
+	note.text = "v0.3.0 loads real OpenBVE .csv routes (.b3d/.csv/.animated objects, curves, gradients, stations), train.dat physics (power/brake curves, BC/MR/BP air pressure), and panel2.cfg cab overlay. If no addon is selected, START launches the built-in 3D Demo Track & KRL. Keys: W/S or Up/Down (notch), N (neutral), Space (EB), F1-F4/C (camera), R (reset), ESC (menu)."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 13)
-	note.add_theme_color_override("font_color", Color(0.66, 0.72, 0.78))
+	note.add_theme_color_override("font_color", Color(0.68, 0.75, 0.82))
 	box.add_child(note)
 
 	var spacer: Control = Control.new()
@@ -219,7 +222,7 @@ func _build_home_tab() -> Control:
 	actions.add_theme_constant_override("separation", 14)
 	box.add_child(actions)
 
-	var start_btn: Button = _make_btn("START (3D DEMO)", Color(0.14, 0.56, 0.30), 230, 56)
+	var start_btn: Button = _make_btn("START DRIVE", Color(0.14, 0.56, 0.30), 220, 56)
 	start_btn.add_theme_font_size_override("font_size", 18)
 	start_btn.pressed.connect(_on_start_pressed)
 	actions.add_child(start_btn)
@@ -228,6 +231,10 @@ func _build_home_tab() -> Control:
 	pick_btn.add_theme_font_size_override("font_size", 16)
 	pick_btn.pressed.connect(_on_nav_select)
 	actions.add_child(pick_btn)
+
+	var demo_btn: Button = _make_btn("Reset to Demo", Color(0.32, 0.36, 0.42), 160, 56)
+	demo_btn.pressed.connect(_on_clear_selection)
+	actions.add_child(demo_btn)
 
 	return box
 
@@ -256,7 +263,6 @@ func _build_select_tab() -> Control:
 	cols.add_theme_constant_override("separation", 14)
 	outer.add_child(cols)
 
-	# Routes column
 	var rcol: VBoxContainer = VBoxContainer.new()
 	rcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rcol.add_theme_constant_override("separation", 6)
@@ -277,10 +283,9 @@ func _build_select_tab() -> Control:
 	route_info_label.text = "Selected: (none)"
 	route_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	route_info_label.add_theme_font_size_override("font_size", 12)
-	route_info_label.add_theme_color_override("font_color", Color(0.75, 0.80, 0.85))
+	route_info_label.add_theme_color_override("font_color", Color(0.75, 0.82, 0.88))
 	rcol.add_child(route_info_label)
 
-	# Trains column
 	var tcol: VBoxContainer = VBoxContainer.new()
 	tcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tcol.add_theme_constant_override("separation", 6)
@@ -301,7 +306,7 @@ func _build_select_tab() -> Control:
 	train_info_label.text = "Selected: (none)"
 	train_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	train_info_label.add_theme_font_size_override("font_size", 12)
-	train_info_label.add_theme_color_override("font_color", Color(0.75, 0.80, 0.85))
+	train_info_label.add_theme_color_override("font_color", Color(0.75, 0.82, 0.88))
 	tcol.add_child(train_info_label)
 
 	return outer
@@ -315,11 +320,11 @@ func _build_options_tab() -> Control:
 
 	var box: VBoxContainer = VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 10)
 	scroll.add_child(box)
 
 	var title: Label = Label.new()
-	title.text = "Options"
+	title.text = "Options & Storage Diagnostics"
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
 
@@ -331,6 +336,23 @@ func _build_options_tab() -> Control:
 	train_dir_edit = LineEdit.new()
 	train_dir_edit.placeholder_text = "/storage/25D1-0E00/OpenBve/train"
 	box.add_child(_row("Train Folder", train_dir_edit))
+
+	var dir_btns: HBoxContainer = HBoxContainer.new()
+	dir_btns.add_theme_constant_override("separation", 10)
+	var sd_btn: Button = _make_btn("Use SD Card Path", Color(0.24, 0.34, 0.46), 170, 38)
+	sd_btn.pressed.connect(_on_use_sd_path)
+	dir_btns.add_child(sd_btn)
+	var app_btn: Button = _make_btn("Use App Folder (No Perm)", Color(0.32, 0.36, 0.44), 215, 38)
+	app_btn.pressed.connect(_on_use_app_folder)
+	dir_btns.add_child(app_btn)
+	box.add_child(dir_btns)
+
+	diag_label = Label.new()
+	diag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	diag_label.add_theme_font_size_override("font_size", 12)
+	diag_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
+	diag_label.text = "Access check pending..."
+	box.add_child(diag_label)
 
 	box.add_child(_section_label("Graphics & Performance"))
 	res_opt = OptionButton.new()
@@ -364,7 +386,7 @@ func _build_options_tab() -> Control:
 	fov_slider.step = 1.0
 	fov_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fov_val_label = Label.new()
-	fov_val_label.custom_minimum_size = Vector2(56.0, 0.0)
+	fov_val_label.custom_minimum_size = Vector2(60.0, 0.0)
 	fov_slider.value_changed.connect(_on_fov_changed)
 	fov_box.add_child(fov_slider)
 	fov_box.add_child(fov_val_label)
@@ -377,7 +399,7 @@ func _build_options_tab() -> Control:
 	vol_slider.step = 0.05
 	vol_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vol_val_label = Label.new()
-	vol_val_label.custom_minimum_size = Vector2(56.0, 0.0)
+	vol_val_label.custom_minimum_size = Vector2(60.0, 0.0)
 	vol_slider.value_changed.connect(_on_vol_changed)
 	vol_box.add_child(vol_slider)
 	vol_box.add_child(vol_val_label)
@@ -395,7 +417,7 @@ func _build_options_tab() -> Control:
 	box.add_child(btn_row)
 
 	var perm_note: Label = Label.new()
-	perm_note.text = "Android 11+: If folders appear empty, enable 'All files access' for Nusantara Rail Sim in Android App Info > Permissions."
+	perm_note.text = "Android / Samsung One UI: Open Settings > Apps > (3-dots menu) > Special access > All files access > enable Nusantara Rail Sim. (It does NOT appear in regular App Permissions.)"
 	perm_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	perm_note.add_theme_font_size_override("font_size", 12)
 	perm_note.add_theme_color_override("font_color", Color(0.88, 0.80, 0.55))
@@ -418,6 +440,36 @@ func _on_nav_options() -> void:
 
 func _on_quit_pressed() -> void:
 	get_tree().quit()
+
+
+func _on_clear_selection() -> void:
+	cfg_selected_route = ""
+	cfg_selected_train = ""
+	_push_and_save(false)
+	route_info_label.text = "Selected: (none)"
+	train_info_label.text = "Selected: (none)"
+	route_list.deselect_all()
+	train_list.deselect_all()
+	_update_summary()
+	status_label.text = "Cleared selection. START DRIVE will run Demo Track & KRL."
+
+
+func _on_use_sd_path() -> void:
+	route_dir_edit.text = "/storage/25D1-0E00/OpenBve/Railway/Route"
+	train_dir_edit.text = "/storage/25D1-0E00/OpenBve/train"
+	_check_and_rescan()
+
+
+func _on_use_app_folder() -> void:
+	var s: Node = _get_settings()
+	if s == null:
+		return
+	var root_path: String = str(s.call("get_app_data_openbve_root"))
+	var pair: Dictionary = s.call("ensure_folder_pair", root_path) as Dictionary
+	route_dir_edit.text = str(pair["route_dir"])
+	train_dir_edit.text = str(pair["train_dir"])
+	_check_and_rescan()
+	status_label.text = "Created app folder (no All files access needed). Copy addons into: " + root_path
 
 
 func _on_fov_changed(val: float) -> void:
@@ -510,6 +562,7 @@ func _save_options_ui() -> void:
 
 func _check_and_rescan() -> void:
 	_save_options_ui()
+	BveIO.clear_caches()
 	_refresh_lists()
 
 
@@ -519,38 +572,50 @@ func _refresh_lists() -> void:
 	route_paths.clear()
 	train_paths.clear()
 
-	if DirAccess.dir_exists_absolute(cfg_route_dir):
+	var r_info: Dictionary = BveIO.check_dir_access(cfg_route_dir)
+	var t_info: Dictionary = BveIO.check_dir_access(cfg_train_dir)
+	diag_label.text = "RouteDir: exists=%s open=%s (%s, entries=%d) | TrainDir: exists=%s open=%s (%s, entries=%d)" % [
+		str(r_info["exists"]), str(r_info["opened"]), str(r_info["error_text"]), int(r_info["entries"]),
+		str(t_info["exists"]), str(t_info["opened"]), str(t_info["error_text"]), int(t_info["entries"]),
+	]
+
+	if bool(r_info["opened"]):
 		_scan_routes(cfg_route_dir, 0)
 
-	if DirAccess.dir_exists_absolute(cfg_train_dir):
+	if bool(t_info["opened"]):
 		var tdir: DirAccess = DirAccess.open(cfg_train_dir)
 		if tdir != null:
+			var names: Array = []
 			tdir.list_dir_begin()
 			var entry_name: String = tdir.get_next()
 			while entry_name != "":
 				if tdir.current_is_dir() and not entry_name.begins_with("."):
 					var full_path: String = cfg_train_dir.path_join(entry_name)
-					if _has_train_dat(full_path):
-						train_paths.append(full_path)
-						train_list.add_item(entry_name)
+					if BveIO.resolve_ci(full_path, "train.dat") != "":
+						names.append(entry_name)
 				entry_name = tdir.get_next()
 			tdir.list_dir_end()
+			names.sort()
+			for nm in names:
+				var nm_s: String = str(nm)
+				train_paths.append(cfg_train_dir.path_join(nm_s))
+				train_list.add_item(nm_s)
 
 	for i in range(route_paths.size()):
 		if route_paths[i] == cfg_selected_route:
 			route_list.select(i)
-			route_info_label.text = "Selected: " + cfg_selected_route
+			_update_route_preview(cfg_selected_route)
 			break
 
 	for j in range(train_paths.size()):
 		if train_paths[j] == cfg_selected_train:
 			train_list.select(j)
-			train_info_label.text = "Selected: " + cfg_selected_train.get_file()
+			_update_train_preview(cfg_selected_train)
 			break
 
 	var msg: String = "Scanned %d route(s), %d train(s)." % [route_paths.size(), train_paths.size()]
 	if route_paths.is_empty() and train_paths.is_empty():
-		msg += " Check folder paths & Android 'All files access' permission."
+		msg += " Enable Settings > Apps > Special access > All files access (see Options tab)."
 	status_label.text = msg
 
 
@@ -560,25 +625,28 @@ func _scan_routes(dir_path: String, depth: int) -> void:
 	var d: DirAccess = DirAccess.open(dir_path)
 	if d == null:
 		return
+	var entries: Array = []
 	d.list_dir_begin()
 	var item: String = d.get_next()
-	while item != "" and route_paths.size() < MAX_ROUTES:
+	while item != "":
 		if not item.begins_with("."):
-			var full_item: String = dir_path.path_join(item)
-			if d.current_is_dir():
-				_scan_routes(full_item, depth + 1)
-			else:
-				var low: String = item.to_lower()
-				if low.ends_with(".csv") or low.ends_with(".rw"):
-					var rel: String = full_item.trim_prefix(cfg_route_dir).trim_prefix("/")
-					route_paths.append(full_item)
-					route_list.add_item(rel)
+			entries.append({"n": item, "dir": d.current_is_dir()})
 		item = d.get_next()
 	d.list_dir_end()
-
-
-func _has_train_dat(folder: String) -> bool:
-	return FileAccess.file_exists(folder.path_join("train.dat")) or FileAccess.file_exists(folder.path_join("TRAIN.DAT"))
+	for ent in entries:
+		if route_paths.size() >= MAX_ROUTES:
+			break
+		var ed: Dictionary = ent as Dictionary
+		var en: String = str(ed["n"])
+		var full_item: String = dir_path.path_join(en)
+		if bool(ed["dir"]):
+			_scan_routes(full_item, depth + 1)
+		else:
+			var low: String = en.to_lower()
+			if low.ends_with(".csv") or low.ends_with(".rw"):
+				var rel: String = full_item.trim_prefix(cfg_route_dir).trim_prefix("/")
+				route_paths.append(full_item)
+				route_list.add_item(rel)
 
 
 func _on_route_selected(idx: int) -> void:
@@ -586,7 +654,7 @@ func _on_route_selected(idx: int) -> void:
 		return
 	cfg_selected_route = route_paths[idx]
 	_push_and_save(false)
-	route_info_label.text = "Selected: " + cfg_selected_route
+	_update_route_preview(cfg_selected_route)
 	_update_summary()
 
 
@@ -595,15 +663,35 @@ func _on_train_selected(idx: int) -> void:
 		return
 	cfg_selected_train = train_paths[idx]
 	_push_and_save(false)
-	train_info_label.text = "Selected: " + cfg_selected_train.get_file()
+	_update_train_preview(cfg_selected_train)
 	_update_summary()
 
 
+func _update_route_preview(rpath: String) -> void:
+	var pv: Dictionary = BveRoute.quick_preview(rpath)
+	if bool(pv["ok"]):
+		var km: float = float(pv["max_pos"]) * 0.001
+		route_info_label.text = "%s | ~%.2f km | %d station(s) | %d lines" % [rpath.get_file(), km, int(pv["stations"]), int(pv["lines"])]
+	else:
+		route_info_label.text = "Selected: " + rpath.get_file() + " (cannot read)"
+
+
+func _update_train_preview(tpath: String) -> void:
+	var td: Dictionary = BveTrain.parse_train_dat(tpath)
+	if bool(td["ok"]):
+		var p2_txt: String = "panel2.cfg OK" if bool(td["has_panel2"]) else "no panel2.cfg"
+		train_info_label.text = "%s | %d car(s) | P%d / B%d | BC %.0f kPa | %s" % [
+			tpath.get_file(), int(td["num_cars"]), int(td["power_notches"]), int(td["brake_notches"]), float(td["bc_service_kpa"]), p2_txt
+		]
+	else:
+		train_info_label.text = "Selected: " + tpath.get_file() + " (train.dat unreadable)"
+
+
 func _update_summary() -> void:
-	var rname: String = "(none - using Demo Track)"
+	var rname: String = "(none - built-in Demo Track)"
 	if cfg_selected_route != "":
 		rname = cfg_selected_route.get_file()
-	var tname: String = "(none - using Demo KRL)"
+	var tname: String = "(none - built-in Demo KRL)"
 	if cfg_selected_train != "":
 		tname = cfg_selected_train.get_file()
 	summary_label.text = "Route: %s\nTrain: %s\n\nRoute Folder: %s\nTrain Folder: %s" % [rname, tname, cfg_route_dir, cfg_train_dir]
